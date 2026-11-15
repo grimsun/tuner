@@ -11,9 +11,11 @@ class SettingsFragment : PreferenceFragmentCompat() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.settings, rootKey)
 
-        val listPreference: ListPreference? = findPreference(TUNING_PREFERENCE_KEY)
-        listPreference?.entries = Tuning.ALL_TUNINGS.keys.toTypedArray()
-        listPreference?.entryValues = Tuning.ALL_TUNINGS.keys.toTypedArray()
-        listPreference?.setDefaultValue(Tuning.ALL_TUNINGS.keys.iterator().next())
+        findPreference<ListPreference>(TUNING_PREFERENCE_KEY)?.apply {
+            val names = Tuning.ALL_TUNINGS.keys.toTypedArray()
+            entries = names
+            entryValues = names
+            if (value == null) value = Tuning.DEFAULT.name
+        }
     }
 }

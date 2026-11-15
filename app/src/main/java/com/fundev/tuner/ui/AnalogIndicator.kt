@@ -1,53 +1,67 @@
 package com.fundev.tuner.ui
 
-import android.graphics.*
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.DashPathEffect
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.drawable.Drawable
 
-
-class AnalogIndicator : Drawable() {
-    private val defaultPaint: Paint = Paint().apply {
-//        setARGB(255, 255, 0, 0);
+// Draws a tuner needle over a dashed scale. Position 0.5 means "in tune".
+class AnalogIndicator(color: Int) : Drawable() {
+    private val needlePaint = Paint().apply {
+        this.color = color
         strokeWidth = 2f
         isAntiAlias = true
         style = Paint.Style.STROKE
-//        pathEffect = DashPathEffect(floatArrayOf(5f, 10f, 15f, 20f), 0f)
     }
 
-    private val dashedPaint: Paint = Paint().apply {
-//        setARGB(255, 255, 0, 0);
+    private val scalePaint = Paint().apply {
+        this.color = color
         strokeWidth = 100f
         isAntiAlias = true
         style = Paint.Style.STROKE
         pathEffect = DashPathEffect(floatArrayOf(5f, 10f, 15f, 20f), 0f)
     }
 
-    var indicatorPosition : Float = 0f
+    private val scalePath = Path()
+    private val scaleRect = RectF()
+
+    // In range [0, 1].
+    var indicatorPosition: Float = 0.5f
+        set(value) {
+            field = value.coerceIn(0f, 1f)
+            invalidateSelf()
+        }
 
     override fun draw(canvas: Canvas) {
         val cx = bounds.exactCenterX()
-        val cy = bounds.height() * 1f
+        val bottom = bounds.bottom.toFloat()
         canvas.save()
-        canvas.rotate(-20f + 40f * indicatorPosition, cx, cy)
-
-        canvas.drawLine(bounds.exactCenterX(), bounds.height().toFloat(), bounds.exactCenterX(), bounds.height() * 0.25F, defaultPaint)
-//        canvas.drawCircle((width / 2).toFloat(), (height / 2).toFloat(), radius, redPaint)
+        canvas.rotate(-20f + 40f * indicatorPosition, cx, bottom)
+        canvas.drawLine(cx, bottom, cx, bounds.top + bounds.height() * 0.25f, needlePaint)
         canvas.restore()
 
-        val path = Path()
-        val rect = RectF(0f, bounds.height()/2f, bounds.width().toFloat(), bounds.height() * 0.6f)
-        path.arcTo(rect, 200f, 140f)
-        canvas.drawPath(path, dashedPaint)
+        scaleRect.set(
+            bounds.left.toFloat(), bounds.top + bounds.height() / 2f,
+            bounds.right.toFloat(), bounds.top + bounds.height() * 0.6f)
+        scalePath.reset()
+        scalePath.arcTo(scaleRect, 200f, 140f)
+        canvas.drawPath(scalePath, scalePaint)
     }
 
     override fun setAlpha(alpha: Int) {
-        // This method is required
+        needlePaint.alpha = alpha
+        scalePaint.alpha = alpha
     }
 
     override fun setColorFilter(colorFilter: ColorFilter?) {
-        // This method is required
+        needlePaint.colorFilter = colorFilter
+        scalePaint.colorFilter = colorFilter
     }
 
-    override fun getOpacity(): Int =
-            // Must be PixelFormat.UNKNOWN, TRANSLUCENT, TRANSPARENT, or OPAQUE
-            PixelFormat.OPAQUE
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }

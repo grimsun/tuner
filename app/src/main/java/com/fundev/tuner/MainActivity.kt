@@ -5,70 +5,39 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
-import android.util.Log
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import com.fundev.tuner.audio.RandomAudioEngine
+import com.fundev.tuner.audio.DefaultAudioEngine
 import com.fundev.tuner.controller.Controller
 import com.fundev.tuner.controller.State
 import com.fundev.tuner.controller.StateManager
-import com.fundev.tuner.music.InString
+import com.fundev.tuner.music.Tuning
 import com.fundev.tuner.settings.SettingsActivity
 import com.fundev.tuner.ui.AnalogIndicator
 import com.google.android.material.floatingactionbutton.FloatingActionButton
-import kotlin.random.Random
 
 class MainActivity : AppCompatActivity() {
 
     // This controller drives everything audio related.
-    private val controller = Controller(RandomAudioEngine(), StateManager())
-    // UI components.
+    private val controller = Controller(DefaultAudioEngine(), StateManager())
+
     private lateinit var textView: TextView
-    private lateinit var resetButton: FloatingActionButton
-    private lateinit var settingsButton: FloatingActionButton
     private lateinit var noteButtonContainer: LinearLayout
-    private lateinit var indicatorDrawable: AnalogIndicator
-    private lateinit var mainView: ConstraintLayout
+    private lateinit var indicator: AnalogIndicator
 
-    private var lastState: State? = null
+    private var shownTuning: Tuning? = null
 
-    private val listener : StateManager.Listener = object : StateManager.Listener {
-        override fun onStateChange(state: State) {
-            runOnUiThread {
-                indicatorDrawable.indicatorPosition = random.nextFloat()
-                indicatorDrawable.invalidateSelf()
+    private val listener = StateManager.Listener { state -> render(state) }
 
-//                if (lastState?.currentString?.noteName != state.currentString.noteName) {
-                    textView.text = state.currentString.noteName
-//                }
-
-                if (lastState?.tuning != state.tuning) {
-                    noteButtonContainer.removeAllViewsInLayout()
-                    for ((_, string) in state.strings.iterator().withIndex()) {
-                        val stringButton = createStringButton(string, state)
-
-//                        stringButton.setBackgroundColor(getStringButtonColor(string))
-                        stringButton.setTextColor(getNoteButtonTextColor(string, state))
-
-                        noteButtonContainer.addView(stringButton)
-                    }
-                }
-                lastState = state
-            }
-
+    private val permissionRequest =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) restartController()
         }
-    }
-
-    private val random = Random(0)
-    private val permissionCode = 10001
-    private val tag = MainActivity::class.simpleName
-
-    private var audioPermissionGranted: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,54 +46,23 @@ class MainActivity : AppCompatActivity() {
 
         textView = findViewById(R.id.textView)
         noteButtonContainer = findViewById(R.id.noteButtonContainer)
-        settingsButton = findViewById<FloatingActionButton?>(R.id.settingsButton).apply {
-            setOnClickListener {
-                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
-            }
+        findViewById<FloatingActionButton>(R.id.settingsButton).setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
         }
-        resetButton = findViewById<FloatingActionButton?>(R.id.resetButton).apply {
-            setOnClickListener {
-                controller.reset()
-            }
+        findViewById<FloatingActionButton>(R.id.resetButton).setOnClickListener {
+            controller.reset()
         }
-        indicatorDrawable = AnalogIndicator()
+        indicator = AnalogIndicator(textView.currentTextColor)
+        findViewById<ConstraintLayout>(R.id.mainView).background = indicator
 
-        mainView = findViewById<ConstraintLayout>(R.id.mainView).apply {
-            background = indicatorDrawable
-        }
-
-        setupPermissions()
-    }
-
-    private fun setupPermissions() {
-        val audioPerm = Manifest.permission.RECORD_AUDIO
-        val permCheckResult = ContextCompat.checkSelfPermission(this, audioPerm)
-        if (permCheckResult != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(audioPerm), permissionCode)
-        } else {
-            audioPermissionGranted = true
-        }
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == permissionCode &&
-                grantResults.isNotEmpty() &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            audioPermissionGranted = true
-        } else {
-            Log.e(tag, "Permission is not granted")
+        if (!hasAudioPermission()) {
+            permissionRequest.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
     override fun onResume() {
         super.onResume()
-        if (audioPermissionGranted) {
-            controller.start(listener, this.applicationContext)
-        }
+        controller.start(listener, applicationContext, hasAudioPermission())
     }
 
     override fun onPause() {
@@ -132,40 +70,36 @@ class MainActivity : AppCompatActivity() {
         controller.stop()
     }
 
-    private fun createStringButton(string: InString, state: State): Button {
-//        val stringButton = FilledTonalButton(onClick = { controller.selectString(string.position) }) { Text(string.noteName) }
-
-        val stringButton = Button(this)
-        stringButton.layoutParams =
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                1.0F
-            )
-        // stringButton.id = ???
-        stringButton.text = string.noteName
-//        stringButton.setBackgroundColor(getStringButtonColor(string))
-        stringButton.setTextColor(getNoteButtonTextColor(string, state))
-        stringButton.setOnClickListener {
-            controller.selectString(string.position)
-        }
-
-        return stringButton
+    private fun restartController() {
+        controller.stop()
+        controller.start(listener, applicationContext, true)
     }
 
-    private fun getNoteButtonTextColor(string: InString, state: State): Int {
-        if (string.position == state.currentString.position) {
-            return Color.GRAY
+    private fun hasAudioPermission() =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun render(state: State) {
+        textView.text = state.currentString.noteName
+
+        // Needle covers +-50 cents around the selected string's note.
+        val cents = state.frequency?.let { state.currentString.note.centsFrom(it) } ?: 0.0
+        indicator.indicatorPosition = (0.5 + cents / 100.0).toFloat()
+
+        if (shownTuning != state.tuning || noteButtonContainer.childCount != state.strings.size) {
+            noteButtonContainer.removeAllViews()
+            for (string in state.strings) {
+                noteButtonContainer.addView(Button(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    text = string.noteName
+                    setOnClickListener { controller.selectString(string.position) }
+                })
+            }
+            shownTuning = state.tuning
         }
-
-        return Color.BLACK
-    }
-
-    private fun getStringButtonColor(string: InString): Int {
-        return when(string.state) {
-            InString.State.IN_TUNE -> Color.GREEN
-            InString.State.OUT_OF_TUNE -> Color.RED
-            InString.State.UNKNOWN -> Color.YELLOW
+        for (i in 0 until noteButtonContainer.childCount) {
+            val button = noteButtonContainer.getChildAt(i) as Button
+            button.setTextColor(if (i == state.currentString.position) Color.GRAY else Color.BLACK)
         }
     }
 }
