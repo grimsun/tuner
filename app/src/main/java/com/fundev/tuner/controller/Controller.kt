@@ -6,30 +6,19 @@ import com.fundev.tuner.Constants.TUNING_PREFERENCE_KEY
 import com.fundev.tuner.audio.IAudioEngine
 import com.fundev.tuner.music.Tuning
 
-class Controller(private val audioEngine: IAudioEngine, val stateManager: StateManager) {
+class Controller(private val audioEngine: IAudioEngine, private val stateManager: StateManager) {
 
-    private var recording : Boolean = false
-    private var listener : StateManager.Listener?
-        set(value) {
-            if (value != null && stateManager.listener == null) {
-                value.onStateChange(stateManager.state)
-            }
-            stateManager.listener = value
-        }
-        get() = stateManager.listener
+    private var recording = false
 
     init {
-        audioEngine.callback = object : IAudioEngine.Callback {
-            override fun onAnalyze(frequency: Double) {
-                stateManager.updateMeasuredFrequency(frequency)
-            }
-        }
+        audioEngine.callback = IAudioEngine.Callback { stateManager.updateMeasuredFrequency(it) }
     }
 
-    fun start(l: StateManager.Listener, context: Context) {
+    fun start(listener: StateManager.Listener, context: Context, recordAudio: Boolean) {
         stateManager.changeTuning(getTuning(context))
-        listener = l
-        if (!recording) {
+        stateManager.listener = listener
+        listener.onStateChange(stateManager.state)
+        if (recordAudio && !recording) {
             audioEngine.start()
             recording = true
         }
@@ -40,7 +29,7 @@ class Controller(private val audioEngine: IAudioEngine, val stateManager: StateM
             audioEngine.halt()
             recording = false
         }
-        listener = null
+        stateManager.listener = null
     }
 
     fun reset() {
@@ -51,7 +40,7 @@ class Controller(private val audioEngine: IAudioEngine, val stateManager: StateM
         stateManager.selectString(ind)
     }
 
-    private fun getTuning(context : Context): Tuning {
+    private fun getTuning(context: Context): Tuning {
         val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
         val tuningName = sharedPreferences.getString(TUNING_PREFERENCE_KEY, null)
         return Tuning.fromName(tuningName)

@@ -1,5 +1,9 @@
 package com.fundev.tuner.music
 
+import kotlin.math.abs
+import kotlin.math.ln
+import kotlin.math.pow
+
 class Note(val name: Name, private val octave: Int) {
     enum class Name(val value: String) {
         C("C"),
@@ -18,29 +22,20 @@ class Note(val name: Name, private val octave: Int) {
 
     companion object {
         const val CONCERT_PITCH = 440.0 // frequency of A4
-        const val ACCEPTABLE_DELTA = 100 // in cents
-        val A4 = Note(Name.A, 4)
+        const val IN_TUNE_DELTA = 5.0 // in cents
+        const val RECOGNIZABLE_DELTA = 100.0 // in cents
+        private const val A4_POSITION = 9 + 12 * 4
     }
 
-    fun validFrequency(frequency: Double): Boolean {
-        val thisFrequency = getFrequency()
-        val posNext = Name.values().indexOf(name) + 12 * octave + 1
-        val nextFrequency = getFrequency(posNext)
-        val deltaFrequency = Math.abs(nextFrequency - thisFrequency) * ACCEPTABLE_DELTA / 100.0
-
-        return Math.abs(frequency - thisFrequency) < deltaFrequency
-    }
+    private val position = name.ordinal + 12 * octave
 
     // frequency in hertz
-    fun getFrequency(): Double {
-        val posThis = Name.values().indexOf(name) + 12 * octave
-        return getFrequency(posThis)
-    }
+    fun getFrequency(): Double = 2.0.pow((position - A4_POSITION) / 12.0) * CONCERT_PITCH
 
-    private fun getFrequency(pos: Int): Double {
-        val posA4 = Name.values().indexOf(A4.name) + 12 * A4.octave
-        val dist = pos - posA4
+    // Deviation of the given frequency from this note, in cents (positive means sharp).
+    fun centsFrom(frequency: Double): Double = 1200 * ln(frequency / getFrequency()) / ln(2.0)
 
-        return Math.pow(2.0, dist / 12.0) * CONCERT_PITCH;
-    }
+    fun inTune(frequency: Double): Boolean = abs(centsFrom(frequency)) < IN_TUNE_DELTA
+
+    fun validFrequency(frequency: Double): Boolean = abs(centsFrom(frequency)) < RECOGNIZABLE_DELTA
 }

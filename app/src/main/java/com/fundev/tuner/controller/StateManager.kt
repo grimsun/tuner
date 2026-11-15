@@ -1,55 +1,35 @@
 package com.fundev.tuner.controller
 
-import android.util.Log
 import com.fundev.tuner.music.InString
+import com.fundev.tuner.music.Note
 import com.fundev.tuner.music.Tuning
 
 class StateManager {
 
-    interface Listener {
+    fun interface Listener {
         fun onStateChange(state: State)
     }
 
     lateinit var state: State
+        private set
     var listener: Listener? = null
 
     fun updateMeasuredFrequency(frequency: Double) {
-        val pos = state.tuning.findClosetNote(frequency)
-        Log.d("Controller", "Closest note: " + state.tuning.notes[pos].name)
+        // Ignore sounds that are not close to any string of the current tuning.
+        if (!state.tuning.validFrequency(frequency)) return
 
+        state.frequency = frequency
+        val string = state.currentString
         when {
-            stringGotInTune(frequency) -> {
-                state.currentString.state = InString.State.IN_TUNE
-//                listener?.onStateChange(state)
-            }
-            stringGotOutOfTune(frequency) -> {
-                state.currentString.state = InString.State.OUT_OF_TUNE
-//                listener?.onStateChange(state)
-            }
-//            probablySwitchedString(frequency) -> {
-//                selectString(state.tuning.findClosetNote(frequency))
-//                listener?.onStateChange(state)
-//            }
+            string.note.inTune(frequency) -> string.state = InString.State.IN_TUNE
+            string.state == InString.State.IN_TUNE -> string.state = InString.State.OUT_OF_TUNE
         }
-
         listener?.onStateChange(state)
-
-    }
-
-    private fun stringGotOutOfTune(frequency: Double): Boolean {
-        return state.currentString.state == InString.State.IN_TUNE &&
-                !state.currentString.note.validFrequency(frequency) &&
-                state.tuning.validFrequency(frequency)
-    }
-
-    private fun stringGotInTune(frequency: Double): Boolean {
-        return state.currentString.note.validFrequency(frequency)
     }
 
     fun selectString(ind: Int) {
-        //require(ind < State.STRING_NUMBER)
         state.currentString = state.strings[ind]
-        //state.currentString.state = InString.State.TUNING_IN_PROGRESS
+        state.frequency = null
         listener?.onStateChange(state)
     }
 

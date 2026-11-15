@@ -8,6 +8,6 @@ class InString(val position: Int, val note: Note, var state: State = State.UNKNO
         IN_TUNE, OUT_OF_TUNE, UNKNOWN
     }
 
-    val noteName : String
+    val noteName: String
         get() = note.name.value
 }
