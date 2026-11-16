@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
 import android.widget.Button
 import android.widget.LinearLayout
@@ -105,7 +106,9 @@ class MainActivity : AppCompatActivity() {
         }
         for (i in 0 until noteButtonContainer.childCount) {
             val button = noteButtonContainer.getChildAt(i) as Button
-            button.setTextColor(if (i == state.currentString.position) Color.GRAY else Color.BLACK)
+            val selected = i == state.currentString.position
+            button.setTextColor(if (selected) getColor(R.color.green_dark) else Color.BLACK)
+            button.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
         }
     }
 }
