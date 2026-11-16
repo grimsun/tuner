@@ -16,6 +16,7 @@ import com.fundev.tuner.audio.DefaultAudioEngine
 import com.fundev.tuner.controller.Controller
 import com.fundev.tuner.controller.State
 import com.fundev.tuner.controller.StateManager
+import com.fundev.tuner.music.InString
 import com.fundev.tuner.music.Tuning
 import com.fundev.tuner.settings.SettingsActivity
 import com.fundev.tuner.ui.AnalogIndicator
@@ -29,6 +30,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var textView: TextView
     private lateinit var noteButtonContainer: LinearLayout
     private lateinit var indicator: AnalogIndicator
+    private var defaultTextColor = 0
 
     private var shownTuning: Tuning? = null
 
@@ -52,6 +54,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<FloatingActionButton>(R.id.resetButton).setOnClickListener {
             controller.reset()
         }
+        defaultTextColor = textView.currentTextColor
         indicator = AnalogIndicator(textView.currentTextColor)
         findViewById<ConstraintLayout>(R.id.mainView).background = indicator
 
@@ -81,6 +84,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun render(state: State) {
         textView.text = state.currentString.noteName
+        textView.setTextColor(
+            if (state.currentString.state == InString.State.IN_TUNE) getColor(R.color.green_main)
+            else defaultTextColor)
 
         // Needle covers +-50 cents around the selected string's note.
         val cents = state.frequency?.let { state.currentString.note.centsFrom(it) } ?: 0.0
