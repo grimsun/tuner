@@ -53,9 +53,29 @@ class Tuning(val notes: List<Note>, val name: String, val instrument: Instrument
             "Eb Standard",
             Instrument.GUITAR_6)
 
+        private val OPEN_G = Tuning(listOf(
+            Note(Note.Name.D, 2),
+            Note(Note.Name.G, 2),
+            Note(Note.Name.D, 3),
+            Note(Note.Name.G, 3),
+            Note(Note.Name.B, 3),
+            Note(Note.Name.D, 4)),
+            "Open G",
+            Instrument.GUITAR_6)
+
+        private val DADGAD = Tuning(listOf(
+            Note(Note.Name.D, 2),
+            Note(Note.Name.A, 2),
+            Note(Note.Name.D, 3),
+            Note(Note.Name.G, 3),
+            Note(Note.Name.A, 3),
+            Note(Note.Name.D, 4)),
+            "DADGAD",
+            Instrument.GUITAR_6)
+
         val DEFAULT = STANDARD
 
-        val ALL_TUNINGS = listOf(STANDARD, DROP_D, EB_STANDARD, D_STANDARD, DROP_C)
+        val ALL_TUNINGS = listOf(STANDARD, DROP_D, EB_STANDARD, D_STANDARD, DROP_C, OPEN_G, DADGAD)
             .associateBy { it.name }
 
         fun fromName(name: String?): Tuning = ALL_TUNINGS[name] ?: DEFAULT
