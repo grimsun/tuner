@@ -33,6 +33,24 @@ class TuningTest {
     }
 
     @Test
+    fun allTuningsHaveExpectedNotes() {
+        val expected = mapOf(
+            "Standard" to "E A D G B E",
+            "Drop D" to "D A D G B E",
+            "Eb Standard" to "D# G# C# F# A# D#",
+            "D Standard" to "D G C F A D",
+            "Drop C" to "C G C F A D",
+            "Open G" to "D G D G B D",
+            "DADGAD" to "D A D G A D",
+        )
+        assertEquals(expected.keys, Tuning.ALL_TUNINGS.keys)
+        for ((name, notes) in expected) {
+            val actual = Tuning.fromName(name).notes.joinToString(" ") { it.name.value }
+            assertEquals(name, notes, actual)
+        }
+    }
+
+    @Test
     fun standardTuningRecognizesLowE() {
         val standard = Tuning.fromName("Standard")
         assertTrue(standard.validFrequency(82.41))
